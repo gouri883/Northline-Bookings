@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northline Bookings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: chat assistant on the left, live two-mechanic schedule and your bookings on the right. */
+:root{
+  --bg:#f2f5f4;
+  --surface:#ffffff;
+  --ink:#15211f;
+  --muted:#586965;
+  --line:#d3dcd9;
+  --accent:#0a7d74;
+  --accent-ink:#ffffff;
+  --accent-soft:#d9efec;
+  --busy:#dfe5e3;
+  --warn:#b4570a;
+  --font-display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --font-body:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0e1514;
+    --surface:#162120;
+    --ink:#e6efed;
+    --muted:#95a9a4;
+    --line:#2a3b38;
+    --accent:#3cc4b7;
+    --accent-ink:#06211e;
+    --accent-soft:#17413d;
+    --busy:#26373a;
+    --warn:#f0a35c;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0e1514;
+  --surface:#162120;
+  --ink:#e6efed;
+  --muted:#95a9a4;
+  --line:#2a3b38;
+  --accent:#3cc4b7;
+  --accent-ink:#06211e;
+  --accent-soft:#17413d;
+  --busy:#26373a;
+  --warn:#f0a35c;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--font-body);-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:20px 16px 48px}
+
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg{width:40px;height:40px;flex:none}
+.brand h1{font:700 22px/1.1 var(--font-display);margin:0;letter-spacing:-.01em}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badge{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted)}
+.badge.on{color:var(--accent);border-color:var(--accent)}
+
+.grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0}
+.panel h2{font:600 17px/1.2 var(--font-display);margin:0}
+
+.chat{display:flex;flex-direction:column;height:660px}
+.chat-head{padding:14px 16px;border-bottom:1px solid var(--line)}
+.chat-head p{margin:2px 0 0;color:var(--muted);font-size:13px}
+#log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:90%;padding:10px 13px;border-radius:12px;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}
+.msg p{margin:0}
+.msg.bot{background:var(--bg);border:1px solid var(--line);align-self:flex-start;border-top-left-radius:4px}
+.msg.me{background:var(--accent);color:var(--accent-ink);align-self:flex-end;border-top-right-radius:4px}
+.typing{display:inline-flex;gap:4px;padding:4px 0}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:blink 1.1s infinite ease-in-out}
+.typing i:nth-child(2){animation-delay:.18s}.typing i:nth-child(3){animation-delay:.36s}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--accent);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;font-size:13.5px;cursor:pointer;transition:background .12s}
+.chip:hover{background:var(--accent-soft)}
+.chip.primary{background:var(--accent);color:var(--accent-ink)}
+.chip.primary:hover{filter:brightness(1.08);background:var(--accent)}
+.card{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;font-size:14px}
+.card dt{color:var(--muted)}
+.card dd{margin:0;font-weight:500}
+.card .ref{font-family:var(--font-mono);letter-spacing:.04em}
+.composer{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.composer input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 12px}
+.composer input:focus-visible{outline-offset:0}
+.composer button{border:0;background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:9px 16px;font-weight:600;cursor:pointer}
+.composer button:disabled,.composer input:disabled{opacity:.55;cursor:default}
+
+.sched{padding:16px;display:flex;flex-direction:column;gap:14px}
+.sched-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px}
+.sched-head p{margin:0;color:var(--muted);font-size:13px}
+.days{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}
+.day{flex:none;min-width:66px;scroll-snap-align:start;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 8px;text-align:center;cursor:pointer;display:flex;flex-direction:column;line-height:1.25}
+.day b{font:600 17px/1.2 var(--font-display)}
+.day span{font-size:12px;color:var(--muted)}
+.day small{font-size:11.5px;color:var(--muted)}
+.day[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.day[aria-pressed="true"] span,.day[aria-pressed="true"] small{color:var(--accent-ink);opacity:.9}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:4px;border:1px solid var(--line);display:inline-block}
+.sw.free{background:var(--surface);border-color:var(--accent)}
+.sw.busy{background:repeating-linear-gradient(135deg,var(--busy) 0 4px,var(--surface) 4px 8px)}
+.sw.yours{background:var(--accent);border-color:var(--accent)}
+.sw.sel{background:var(--accent-soft);border:1.5px dashed var(--accent)}
+
+.tl{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,1fr);gap:0 6px;border:1px solid var(--line);border-radius:10px;padding:8px;overflow:hidden}
+.tl-h{font:600 13px/1.2 var(--font-display);padding:2px 0 8px;text-align:center}
+.tl-h small{display:block;font:400 11.5px var(--font-body);color:var(--muted)}
+.tl-time{font:400 11.5px/28px var(--font-mono);color:var(--muted);text-align:right;padding-right:4px}
+.cell{height:28px;margin-bottom:2px;border-radius:5px;border:1px solid var(--line);background:var(--surface);font-size:12px;display:flex;align-items:center;justify-content:center;padding:0;color:var(--muted)}
+button.cell{cursor:pointer;border-color:var(--accent);transition:background .12s}
+button.cell:hover{background:var(--accent-soft)}
+button.cell:hover::after{content:"Book";color:var(--accent);font-weight:600}
+.cell.busy{background:repeating-linear-gradient(135deg,var(--busy) 0 5px,var(--surface) 5px 10px);border-color:transparent}
+.cell.past,.cell.closed{background:var(--busy);border-color:transparent;opacity:.55}
+.cell.yours{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.cell.sel{background:var(--accent-soft);border:1.5px dashed var(--accent);color:var(--accent);font-weight:600}
+.tl-closed{grid-column:1/-1;padding:28px 8px;text-align:center;color:var(--muted)}
+
+.mine h3{font:600 15px/1.2 var(--font-display);margin:0 0 8px}
+.mine ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.mine li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.mine .what{font-weight:500}
+.mine .when{color:var(--muted);font-size:13.5px}
+.mine .rf{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+.mine .empty{color:var(--muted);font-size:14px;margin:0}
+.linkbtn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:4px 10px;font-size:13px;cursor:pointer}
+.linkbtn:hover{border-color:var(--warn);color:var(--warn)}
+.linkbtn.arm{border-color:var(--warn);color:var(--warn);font-weight:600}
+
+.how{margin-top:20px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.how{grid-template-columns:minmax(0,1fr)}}
+.how .panel{padding:14px 16px}
+.how h3{font:600 15px/1.2 var(--font-display);margin:0 0 6px}
+.how p{margin:0;color:var(--muted);font-size:14px}
+.how .n{font:500 12px var(--font-mono);color:var(--accent);display:block;margin-bottom:4px}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="var(--accent)"/><circle cx="12" cy="26" r="6" fill="none" stroke="var(--accent-ink)" stroke-width="2.4"/><circle cx="28" cy="26" r="6" fill="none" stroke="var(--accent-ink)" stroke-width="2.4"/><path d="M12 26 17 14h7m4 12-6-12m-5 0 3 12" fill="none" stroke="var(--accent-ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div>
+        <h1>Northline Cycle Works</h1>
+        <p>Book a bike repair by chatting or by tapping a free slot</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge">Demo workshop</span>
+      <span class="badge" id="ai-badge" role="status">Starting assistant</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="panel chat" aria-label="Booking assistant">
+      <div class="chat-head">
+        <h2>Booking assistant</h2>
+        <p>Say what the bike needs and when suits you.</p>
+      </div>
+      <div id="log" role="log" aria-live="polite"></div>
+      <form class="composer" id="composer" autocomplete="off">
+        <input id="msg" type="text" maxlength="300" placeholder="e.g. Brakes feel weak, Thursday afternoon?" aria-label="Message to the booking assistant">
+        <button type="submit" id="send">Send</button>
+      </form>
+    </section>
+
+    <section class="panel sched" aria-label="Workshop schedule">
+      <div class="sched-head">
+        <h2>Workshop schedule</h2>
+        <p id="sched-note">Two mechanics, 30-minute slots</p>
+      </div>
+      <div class="days" id="days"></div>
+      <div class="legend" aria-hidden="true">
+        <span><i class="sw free"></i>Free</span>
+        <span><i class="sw busy"></i>Booked</span>
+        <span><i class="sw yours"></i>Your booking</span>
+        <span><i class="sw sel"></i>Being chosen</span>
+      </div>
+      <div id="tl"></div>
+      <div class="mine">
+        <h3>Your bookings</h3>
+        <div id="mine"></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="how" aria-label="How it works">
+    <div class="panel"><span class="n">1</span><h3>Claude reads the message</h3><p>Free text such as "flat tyre, tomorrow morning" becomes structured fields: service, day, time window and name.</p></div>
+    <div class="panel"><span class="n">2</span><h3>Rules decide what is possible</h3><p>A plain scheduling engine checks opening hours, 30-minute slots and which mechanic is free. Only it can confirm a booking, so the AI never double-books.</p></div>
+    <div class="panel"><span class="n">3</span><h3>You confirm</h3><p>Nothing is booked until you press Confirm. If the AI is unavailable, a basic built-in parser takes over.</p></div>
+  </section>
+  <footer>Northline Cycle Works is a fictional workshop built as a portfolio project. Bookings are saved in this browser only.</footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- data ---------- */
+var SERVICES=[
+  {id:'tune',name:'Basic tune-up',slots:2},
+  {id:'puncture',name:'Puncture & tyre fix',slots:1},
+  {id:'brakes',name:'Brakes & gears adjustment',slots:2},
+  {id:'full',name:'Full service',slots:4},
+  {id:'fit',name:'Bike fit',slots:3},
+  {id:'ebike',name:'E-bike diagnostic',slots:3}
+];
+var MECHS=['Dana','Luis'];
+var OPEN=9*60, SLOT=30, HORIZON=14, ROWS=17;
+var DOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var STORE='northline-bookings-v1';
+var FAQ='Opening hours: Monday to Friday 9:00 am to 5:30 pm, Saturday 9:00 am to 2:00 pm, closed Sunday. Location: Unit 4, Canal Wharf (fictional demo workshop). Prices depend on parts and are confirmed by a mechanic at drop-off; this assistant only books time slots. E-bikes are serviced (diagnostic takes 90 minutes). Please arrive 10 minutes before the slot. Bookings can be cancelled any time.';
+
+/* ---------- date helpers ---------- */
+function pad(n){return String(n).padStart(2,'0');}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function parseISO(s){var p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2]);}
+function addDays(d,n){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x;}
+function startOfDay(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate());}
+var today=startOfDay(new Date());
+var todayISO=iso(today);
+function validDate(s){return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&iso(parseISO(s))===s;}
+function nowMin(){var n=new Date();return n.getHours()*60+n.getMinutes();}
+function totalSlots(ds){var dow=parseISO(ds).getDay();if(dow===0)return 0;var close=dow===6?14*60:17*60+30;return (close-OPEN)/SLOT;}
+function fmtTime(min){if(typeof min==='string'){var p=min.split(':');min=+p[0]*60+ +p[1];}var h=Math.floor(min/60),m=min%60,ap=h>=12?'pm':'am';return ((h%12)||12)+':'+pad(m)+' '+ap;}
+function fmtDay(ds){if(ds===todayISO)return 'Today';if(ds===iso(addDays(today,1)))return 'Tomorrow';var d=parseISO(ds);return DOW[d.getDay()].slice(0,3)+' '+d.getDate()+' '+MON[d.getMonth()];}
+function fmtDayLong(ds){var d=parseISO(ds);return DOW[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()];}
+function hoursText(ds){return parseISO(ds).getDay()===6?'9:00 am to 2:00 pm':'9:00 am to 5:30 pm';}
+function svc(id){for(var i=0;i<SERVICES.length;i++)if(SERVICES[i].id===id)return SERVICES[i];return null;}
+
+/* ---------- scheduling engine ---------- */
+function hash(str){var h=2166136261;for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var busyCache={};
+function busySets(ds){
+  if(busyCache[ds])return busyCache[ds];
+  var sets=MECHS.map(function(_,m){
+    var r=rng(hash(ds+'|'+m)),s={},i=0;
+    while(i<ROWS){if(r()<0.3){var len=1+Math.floor(r()*4);for(var k=0;k<len;k++)s[i+k]=true;i+=len+1;}else i++;}
+    return s;
+  });
+  busyCache[ds]=sets;return sets;
+}
+var state={
+  draft:{service:null,date:null,time:null,name:null,window:null},
+  awaiting:null,messages:[],bookings:[],viewDate:todayISO,busy:false,armed:null
+};
+function userAt(ds,m,i){
+  for(var k=0;k<state.bookings.length;k++){var b=state.bookings[k];
+    if(b.date===ds&&b.mech===m&&i>=b.start&&i<b.start+b.slots)return b;}
+  return null;
+}
+function cellState(ds,m,i){
+  if(i>=totalSlots(ds))return 'closed';
+  if(ds===todayISO&&OPEN+i*SLOT<nowMin()+15)return 'past';
+  if(userAt(ds,m,i))return 'yours';
+  if(busySets(ds)[m][i])return 'busy';
+  return 'free';
+}
+function fits(ds,m,start,n){
+  if(start<0||start+n>totalSlots(ds))return false;
+  for(var i=start;i<start+n;i++)if(cellState(ds,m,i)!=='free')return false;
+  return true;
+}
+function findMech(ds,start,n){for(var m=0;m<MECHS.length;m++)if(fits(ds,m,start,n))return m;return -1;}
+function startsFor(ds,n){var out=[];for(var s=0;s+n<=totalSlots(ds);s++)if(findMech(ds,s,n)>=0)out.push(s);return out;}
+function slotOf(timeStr){var p=timeStr.split(':');return (+p[0]*60+ +p[1]-OPEN)/SLOT;}
+function timeOf(slot){var m=OPEN+slot*SLOT;return pad(Math.floor(m/60))+':'+pad(m%60);}
+function dateProblem(ds){
+  if(ds<todayISO)return 'That date has already passed.';
+  if(parseISO(ds).getDay()===0)return "We're closed on Sundays.";
+  if(ds>iso(addDays(today,HORIZON-1)))return 'I can book up to two weeks ahead.';
+  return null;
+}
+
+/* ---------- persistence ---------- */
+function loadBookings(){
+  try{
+    var raw=JSON.parse(localStorage.getItem(STORE)||'[]');
+    if(!Array.isArray(raw))return [];
+    return raw.filter(function(b){return b&&svc(b.service)&&validDate(b.date)&&b.date>=todayISO&&typeof b.mech==='number'&&typeof b.start==='number'&&typeof b.slots==='number';});
+  }catch(e){return [];}
+}
+function saveBookings(){try{localStorage.setItem(STORE,JSON.stringify(state.bookings));}catch(e){}}
+
+/* ---------- tiny DOM helper ---------- */
+function h(tag,props){
+  var e=document.createElement(tag);
+  if(props)for(var k in props){var v=props[k];
+    if(k==='class')e.className=v;
+    else if(k==='text')e.textContent=v;
+    else if(k.indexOf('on')===0)e.addEventListener(k.slice(2),v);
+    else if(v===true)e.setAttribute(k,'');
+    else if(v!==false&&v!=null)e.setAttribute(k,v);}
+  for(var i=2;i<arguments.length;i++){var c=arguments[i];
+    if(c==null||c===false)continue;
+    if(Array.isArray(c)){c.forEach(function(x){if(x)e.append(x.nodeType?x:document.createTextNode(x));});}
+    else e.append(c.nodeType?c:document.createTextNode(c));}
+  return e;
+}
+var $log=document.getElementById('log'),$days=document.getElementById('days'),$tl=document.getElementById('tl'),
+    $mine=document.getElementById('mine'),$input=document.getElementById('msg'),$send=document.getElementById('send'),
+    $badge=document.getElementById('ai-badge'),$note=document.getElementById('sched-note');
+
+/* ---------- parsing: input sanitising ---------- */
+function cleanService(v){return (typeof v==='string'&&svc(v))?v:null;}
+function cleanDate(v){return validDate(v)?v:null;}
+function cleanTime(v){
+  if(typeof v!=='string')return null;
+  var m=v.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);if(!m)return null;
+  var min=Math.round((+m[1]*60+ +m[2])/SLOT)*SLOT;if(min>=24*60)return null;
+  return pad(Math.floor(min/60))+':'+pad(min%60);
+}
+function cleanWindow(v){return v==='morning'||v==='afternoon'?v:null;}
+var NAME_STOP=/^(free|looking|after|available|not|here|wondering|hoping|thinking|in|on|at|bringing|coming|just|so|a|an|the|trying|wanting|after|before|about|sure|ok|okay|yes|no)$/i;
+function cleanName(v){
+  if(typeof v!=='string')return null;
+  var n=v.replace(/[^A-Za-zÀ-ɏ'’.\- ]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
+  if(!/[A-Za-zÀ-ɏ]/.test(n)||NAME_STOP.test(n.split(' ')[0]))return null;
+  if(n===n.toLowerCase())n=n.replace(/(^|[ \-'])([a-z])/g,function(_,a,b){return a+b.toUpperCase();});
+  return n;
+}
+function looksLikeName(raw){
+  var t=raw.trim();
+  if(t.length>40||!/^[A-Za-zÀ-ɏ][A-Za-zÀ-ɏ'’.\-]*(\s+[A-Za-zÀ-ɏ][A-Za-zÀ-ɏ'’.\-]*){0,2}$/.test(t))return false;
+  return !/^(yes|no|nope|yep|ok|okay|confirm|cancel|change|hi|hello|hey|thanks|sure)$/i.test(t)&&!NAME_STOP.test(t.split(' ')[0]);
+}
+function emptyFields(){return {service:null,date:null,time:null,window:null,name:null};}
+function hasFields(f){return !!(f.service||f.date||f.time||f.window||f.name);}
+
+/* ---------- parsing: offline fallback ---------- */
+var WD={sun:0,mon:1,tue:2,wed:3,thu:4,fri:5,sat:6};
+function parseLocal(text){
+  var t=text.toLowerCase(),f=emptyFields(),intent='book',reply=null,m;
+  if(/e-?bike|electric|motor|battery|pedal.assist/.test(t))f.service='ebike';
+  else if(/puncture|\bflat\b|tyre|tire|inner tube|\btube\b/.test(t))f.service='puncture';
+  else if(/brake|\bgears?\b|shift|derailleur/.test(t))f.service='brakes';
+  else if(/bike fit|fitting|saddle|ergonom/.test(t))f.service='fit';
+  else if(/full service|overhaul|major service|complete service/.test(t))f.service='full';
+  else if(/tune|service|check.?up|\bcheck\b|\bfix\b|\brepair\b/.test(t))f.service='tune';
+
+  if((m=t.match(/\b(\d{4}-\d{2}-\d{2})\b/)))f.date=cleanDate(m[1]);
+  else if(/day after tomorrow/.test(t))f.date=iso(addDays(today,2));
+  else if(/\btomorrow\b/.test(t))f.date=iso(addDays(today,1));
+  else if(/\btoday\b|\btonight\b/.test(t))f.date=todayISO;
+  else if((m=t.match(/\b(next\s+)?(monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thu|friday|fri|saturday|sat|sunday|sun)\b/))){
+    var target=WD[m[2].slice(0,3)],ahead=(target-today.getDay()+7)%7;
+    if(m[1]&&ahead===0)ahead=7;
+    f.date=iso(addDays(today,ahead));
+  }else{
+    var mo='(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*',day,mon;
+    if((m=t.match(new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?'+mo+'\\b')))){day=+m[1];mon=MON.map(function(x){return x.toLowerCase();}).indexOf(m[2]);}
+    else if((m=t.match(new RegExp('\\b'+mo+'\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b')))){mon=MON.map(function(x){return x.toLowerCase();}).indexOf(m[1]);day=+m[2];}
+    if(mon>=0&&day>=1&&day<=31){
+      var y=today.getFullYear(),cand=new Date(y,mon,day);
+      if(iso(cand)<todayISO)cand=new Date(y+1,mon,day);
+      f.date=iso(cand);
+    }
+  }
+
+  if((m=t.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/))){
+    var hr=+m[1]%12+(m[3]==='pm'?12:0);f.time=cleanTime(pad(hr)+':'+(m[2]||'00'));
+  }else if((m=t.match(/\b(?:at|around|by|@)\s*(\d{1,2})(?::(\d{2}))?\b/))){
+    var hh=+m[1];if(hh<9)hh+=12;f.time=cleanTime(pad(hh)+':'+(m[2]||'00'));
+  }else if((m=t.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/)))f.time=cleanTime(pad(+m[1])+':'+m[2]);
+  else if(/\bnoon\b|midday/.test(t))f.time='12:00';
+  if(!f.time){
+    if(/morning/.test(t))f.window='morning';
+    else if(/afternoon|after lunch|after work|evening/.test(t))f.window='afternoon';
+  }
+
+  var raw=text;
+  if((m=raw.match(/(?:my name is|name'?s|call me|booking for|under the name|this is)\s+([A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?)/i)))f.name=cleanName(m[1]);
+  else if((m=raw.match(/\bI(?:'|’)?m\s+([A-Z][a-z'’\-]+(?:\s+[A-Z][a-z'’\-]+)?)/)))f.name=cleanName(m[1]);
+
+  var trimmed=t.trim();
+  if(/\bcancel\b/.test(t))intent='cancel';
+  else if(state.awaiting==='confirm'&&!hasFields(f)){
+    if(/^(yes|yep|yeah|yup|confirm|book it|go ahead|sure|ok|okay|looks good|that works|do it)\b/.test(trimmed))intent='confirm';
+    else if(/^(no|nope|change|wait|not quite|actually)\b/.test(trimmed))intent='change';
+  }
+  if(intent==='book'&&!hasFields(f)&&state.awaiting!=='name'){
+    reply=faqLocal(t);intent=reply?'info':'other';
+  }
+  return {intent:intent,fields:f,reply:reply};
+}
+function faqLocal(t){
+  if(/\b(hours?|open|close|closing|sunday|weekend)\b/.test(t))return "We're open Monday to Friday 9:00 am to 5:30 pm and Saturday 9:00 am to 2:00 pm. Closed Sundays.";
+  if(/price|cost|how much|quote|charge|fee/.test(t))return 'Prices depend on parts, and a mechanic confirms the cost when you drop the bike off. I only book time slots.';
+  if(/where|address|location|find you|park/.test(t))return "We're at Unit 4, Canal Wharf. This is a demo workshop, so there is no real address.";
+  if(/e-?bike|electric/.test(t))return 'Yes, we diagnose and service e-bikes. A diagnostic takes 90 minutes.';
+  if(/cancel|refund|late|arrive|drop/.test(t))return 'Please arrive about 10 minutes before your slot. You can cancel any time from the bookings list or by telling me.';
+  if(/\?$/.test(t.trim())||/^(hi|hello|hey|help|thanks|thank you)\b/.test(t))return 'I can book a repair for you. Tell me what the bike needs and which day suits you.';
+  return null;
+}
+
+/* ---------- parsing: Claude ---------- */
+var sampleNS;
+var samplePromise;
+function setAI(mode){
+  if(mode==='on'){$badge.textContent='Claude reads your messages';$badge.className='badge on';}
+  else if(mode==='off'){$badge.textContent='Basic parser (AI unavailable)';$badge.className='badge';}
+}
+/* The host injects window.claude after this script's first run, so wait for it (up to 10 s). */
+samplePromise=new Promise(function(resolve){
+  var tries=0;
+  function finish(v){sampleNS=v||null;setAI(sampleNS?'on':'off');resolve(sampleNS);}
+  (function attempt(){
+    try{
+      if(window.claude&&typeof window.claude.use==='function'){
+        window.claude.use('sample').then(finish,function(){finish(null);});
+        return;
+      }
+    }catch(e){finish(null);return;}
+    if(++tries>50){finish(null);return;}
+    setTimeout(attempt,200);
+  })();
+});
+function getNS(){
+  if(sampleNS)return Promise.resolve(sampleNS);
+  if(sampleNS===null)return Promise.resolve(null);
+  return Promise.race([samplePromise,new Promise(function(r){setTimeout(function(){r(null);},3000);})]);
+}
+function extractJSON(t){
+  var a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)return null;
+  try{return JSON.parse(t.slice(a,b+1));}catch(e){return null;}
+}
+function normalizeAI(o){
+  var intents=['book','confirm','change','cancel','info','other'];
+  var f={service:cleanService(o.service),date:cleanDate(o.date),time:cleanTime(o.time),window:cleanWindow(o.window),name:cleanName(o.name)};
+  if(f.time)f.window=null;
+  var reply=typeof o.reply==='string'&&o.reply.trim()?o.reply.trim().slice(0,400):null;
+  return {intent:intents.indexOf(o.intent)>=0?o.intent:'book',fields:f,reply:reply};
+}
+function aiParse(text){
+  return getNS().then(function(ns){
+    if(!ns)return null;
+    var recent=state.messages.slice(-6).map(function(m){return (m.role==='me'?'Customer: ':'Assistant: ')+String(m.text||'').slice(0,200);}).join('\n');
+    var prompt=[
+      'You convert customer messages for a bike workshop booking assistant into JSON. Reply with one JSON object and nothing else.',
+      'Today is '+todayISO+' ('+DOW[today.getDay()]+').',
+      'Services (id: name, minutes):',
+      SERVICES.map(function(s){return '- '+s.id+': '+s.name+', '+s.slots*SLOT+' min';}).join('\n'),
+      'Facts: '+FAQ,
+      'Current draft booking: '+JSON.stringify(state.draft)+'. The assistant last asked about: '+(state.awaiting||'nothing')+'.',
+      'Recent chat:\n'+recent,
+      'Customer message: """'+text.replace(/"""/g,'"')+'"""',
+      'Return: {"intent":"book|confirm|change|cancel|info|other","service":id or null,"date":"YYYY-MM-DD" or null,"time":"HH:MM" 24-hour or null,"window":"morning|afternoon" or null,"name":string or null,"reply":string or null}',
+      'Rules: resolve relative dates such as "Thursday" or "next Saturday" from today. Only fill fields the customer gave or changed in this message. Use window only when no exact time is given. If the assistant just asked for a name and the message is a name, put it in name. "reply" is only for intent info or other: at most two sentences, using only the facts above, and say a mechanic will confirm if you do not know. Never invent prices.'
+    ].join('\n');
+    return ns(prompt,{cache:false,modelTier:'quick'}).then(function(res){
+      var o=extractJSON((res&&res.text)||'');return o?normalizeAI(o):null;
+    });
+  }).catch(function(e){
+    if(e&&e.code==='not_granted'){sampleNS=null;setAI('off');}
+    return null;
+  });
+}
+
+/* ---------- conversation logic ---------- */
+function say(obj){state.messages.push(Object.assign({role:'bot'},obj));render();}
+function userSay(t){state.messages.push({role:'me',text:t});}
+function merge(f){
+  var d=state.draft;
+  if(f.service)d.service=f.service;
+  if(f.date)d.date=f.date;
+  if(f.time){d.time=f.time;d.window=null;}
+  if(f.window&&!f.time)d.window=f.window;
+  if(f.name)d.name=f.name;
+}
+function resetDraft(){state.draft={service:null,date:null,time:null,name:null,window:null};state.awaiting=null;}
+function pick(list,max){if(list.length<=max)return list;var out=[],step=list.length/max;for(var k=0;k<max;k++)out.push(list[Math.floor(k*step)]);return out;}
+function serviceChips(){return SERVICES.map(function(s){return {label:s.name,apply:{service:s.id}};});}
+function dayChips(n){
+  var chips=[];
+  for(var d=0;d<HORIZON&&chips.length<6;d++){
+    var ds=iso(addDays(today,d));
+    if(!dateProblem(ds)&&startsFor(ds,n).length)chips.push({label:fmtDay(ds),apply:{date:ds}});
+  }
+  return chips;
+}
+function timeChips(slots){return slots.map(function(s){return {label:fmtTime(OPEN+s*SLOT),apply:{time:timeOf(s)}};});}
+function starterChips(){
+  return [
+    {label:'Flat tyre, can you fit me in tomorrow morning?',send:'Flat tyre, can you fit me in tomorrow morning?'},
+    {label:'Full service on Saturday',send:'I would like a full service on Saturday'},
+    {label:'Do you service e-bikes?',send:'Do you service e-bikes?'}
+  ];
+}
+function step(){
+  var d=state.draft;
+  if(!d.service){
+    state.awaiting='service';
+    return {text:'What does the bike need?',chips:serviceChips()};
+  }
+  var s=svc(d.service),n=s.slots,mins=n*SLOT;
+  if(!d.date){
+    state.awaiting='date';
+    return {text:'Which day suits you for the '+s.name.toLowerCase()+'? It takes about '+mins+' minutes.',chips:dayChips(n)};
+  }
+  var problem=dateProblem(d.date);
+  if(problem){
+    d.date=null;d.time=null;state.awaiting='date';
+    return {text:problem+' These days have space:',chips:dayChips(n)};
+  }
+  state.viewDate=d.date;
+  var starts=startsFor(d.date,n);
+  if(!starts.length){
+    var full=d.date;d.date=null;d.time=null;state.awaiting='date';
+    return {text:fmtDay(full)+' has no opening long enough for a '+mins+'-minute job. These days do:',chips:dayChips(n)};
+  }
+  if(!d.time){
+    state.awaiting='time';
+    var list=starts,note='';
+    if(d.window){
+      var f=starts.filter(function(x){var min=OPEN+x*SLOT;return d.window==='morning'?min<12*60:min>=12*60;});
+      if(f.length){list=f;note=' in the '+d.window;}
+      else note=' (nothing free in the '+d.window+', so here is the whole day)';
+    }
+    return {text:'Free start times for '+fmtDay(d.date).toLowerCase()+note+':',chips:timeChips(pick(list,8))};
+  }
+  var slot=slotOf(d.time);
+  if(slot<0||slot>=totalSlots(d.date)){
+    d.time=null;state.awaiting='time';
+    return {text:"We're open "+hoursText(d.date)+' on '+fmtDay(d.date).toLowerCase()+'. Pick a time inside those hours:',chips:timeChips(pick(starts,8))};
+  }
+  if(findMech(d.date,slot,n)<0){
+    var near=starts.slice().sort(function(a,b){return Math.abs(a-slot)-Math.abs(b-slot);}).slice(0,4).sort(function(a,b){return a-b;});
+    var asked=fmtTime(OPEN+slot*SLOT);d.time=null;state.awaiting='time';
+    return {text:asked+" isn't free for "+mins+' minutes on '+fmtDay(d.date).toLowerCase()+'. Nearest openings:',chips:timeChips(near)};
+  }
+  if(!d.name){
+    state.awaiting='name';
+    return {text:'What name should I put the booking under?',chips:[]};
+  }
+  state.awaiting='confirm';
+  var mech=findMech(d.date,slot,n);
+  return {
+    text:'Here is the booking. Confirm it and I will lock the slot.',
+    card:{service:s.name,when:fmtDayLong(d.date)+', '+fmtTime(d.time)+' to '+fmtTime(OPEN+(slot+n)*SLOT),name:d.name,mech:MECHS[mech]},
+    chips:[{label:'Confirm booking',action:'confirm',primary:true},{label:'Change something',action:'change'}]
+  };
+}
+function doConfirm(){
+  var d=state.draft;
+  if(!(d.service&&d.date&&d.time&&d.name)){say(step());return;}
+  var s=svc(d.service),slot=slotOf(d.time),n=s.slots,mech=findMech(d.date,slot,n);
+  if(mech<0){say(Object.assign({text:'Sorry, that slot was just taken.'},step()));return;}
+  var chars='ABCDEFGHJKMNPQRSTUVWXYZ23456789',ref='NCW-';
+  for(var i=0;i<4;i++)ref+=chars[Math.floor(Math.random()*chars.length)];
+  var b={ref:ref,service:d.service,date:d.date,time:d.time,name:d.name,mech:mech,start:slot,slots:n};
+  state.bookings.push(b);saveBookings();state.viewDate=d.date;
+  resetDraft();
+  say({
+    text:'Booked. Bring the bike about 10 minutes before your slot.',
+    card:{service:s.name,when:fmtDayLong(b.date)+', '+fmtTime(b.time)+' to '+fmtTime(OPEN+(slot+n)*SLOT),name:b.name,mech:MECHS[mech],ref:ref},
+    chips:[{label:'Copy details',action:'copy',ref:ref},{label:'Book another bike',action:'new'}]
+  });
+}
+function askChange(){
+  state.awaiting=null;
+  say({text:'What would you like to change?',chips:[
+    {label:'Service',clear:'service',say:'Change the service'},
+    {label:'Day',clear:'date',say:'Change the day'},
+    {label:'Time',clear:'time',say:'Change the time'},
+    {label:'Name',clear:'name',say:'Change the name'}]});
+}
+function cancelFlow(){
+  var list=state.bookings.slice().sort(function(a,b){return (a.date+a.time)<(b.date+b.time)?-1:1;});
+  if(!list.length){say({text:"You don't have any bookings to cancel.",chips:starterChips()});return;}
+  say({text:'Which booking should I cancel?',chips:list.map(function(b){
+    return {label:svc(b.service).name+', '+fmtDay(b.date)+' '+fmtTime(b.time),cancelRef:b.ref};
+  }).concat([{label:'Keep them all',action:'keep'}])});
+}
+function cancelBooking(ref){
+  var before=state.bookings.length;
+  state.bookings=state.bookings.filter(function(b){return b.ref!==ref;});
+  saveBookings();
+  if(state.bookings.length<before)say({text:'Cancelled. The slot is free again.',chips:[{label:'Book another bike',action:'new'}]});
+  else render();
+}
+function applyParsed(p,raw){
+  var d=state.draft;
+  if(state.awaiting==='name'&&!p.fields.name&&!hasFields(p.fields)&&p.intent!=='cancel'&&looksLikeName(raw)){
+    p.fields.name=cleanName(raw);p.intent='book';
+  }
+  if(p.intent==='cancel'){cancelFlow();return;}
+  if(p.intent==='confirm'){
+    if(state.awaiting==='confirm'&&d.service&&d.date&&d.time&&d.name)doConfirm();else say(step());
+    return;
+  }
+  if(p.intent==='change'){
+    if(state.awaiting==='confirm')askChange();else say(step());
+    return;
+  }
+  var any=hasFields(p.fields);
+  if(any)merge(p.fields);
+  if((p.intent==='info'||p.intent==='other')&&!any){
+    var reply=p.reply||faqLocal(raw.toLowerCase())||'I can book a repair for you. Tell me what the bike needs and which day suits you.';
+    var active=d.service||d.date||d.time||d.name;
+    if(active){var st=step();say({text:reply+'\n\n'+st.text,chips:st.chips,card:st.card});}
+    else say({text:reply,chips:starterChips()});
+    return;
+  }
+  var out=step();
+  if(p.reply&&!any)out.text=p.reply+'\n\n'+out.text;
+  say(out);
+}
+function handleText(raw){
+  raw=raw.trim();
+  if(!raw||state.busy)return;
+  userSay(raw);state.busy=true;render();
+  aiParse(raw).then(function(p){return p||parseLocal(raw);}).then(function(p){
+    state.busy=false;applyParsed(p,raw);$input.focus();
+  }).catch(function(){
+    state.busy=false;applyParsed(parseLocal(raw),raw);
+  });
+}
+function onChip(c){
+  if(state.busy)return;
+  if(c.send){handleText(c.send);return;}
+  if(c.action==='confirm'){userSay('Confirm booking');doConfirm();return;}
+  if(c.action==='change'){userSay('Change something');askChange();return;}
+  if(c.action==='new'){userSay('Book another bike');resetDraft();say(step());return;}
+  if(c.action==='keep'){userSay('Keep them all');say({text:'No problem, nothing changed.'});return;}
+  if(c.action==='copy'){copyDetails(c.ref);return;}
+  if(c.cancelRef){userSay(c.label);cancelBooking(c.cancelRef);return;}
+  if(c.clear){userSay(c.say||c.label);state.draft[c.clear]=null;if(c.clear==='time')state.draft.window=null;say(step());return;}
+  if(c.apply){userSay(c.label);merge(c.apply);say(step());}
+}
+function copyDetails(ref){
+  var b=state.bookings.filter(function(x){return x.ref===ref;})[0];if(!b)return;
+  var text='Northline Cycle Works\n'+svc(b.service).name+'\n'+fmtDayLong(b.date)+', '+fmtTime(b.time)+'\nName: '+b.name+'\nReference: '+b.ref;
+  userSay('Copy details');
+  var done=function(ok){say({text:ok?'Copied to your clipboard.':"Copying isn't available here. You can select the details in the card above."});};
+  try{navigator.clipboard.writeText(text).then(function(){done(true);},function(){done(false);});}catch(e){done(false);}
+}
+function onCell(ds,m,i){
+  if(state.busy)return;
+  var time=timeOf(i);
+  userSay(fmtDay(ds)+' at '+fmtTime(time));
+  merge({date:ds,time:time});
+  say(step());
+}
+
+/* ---------- rendering ---------- */
+function cardEl(c){
+  var rows=[['Service',c.service],['When',c.when],['Name',c.name],['Mechanic',c.mech]];
+  var dl=h('dl',{class:'card'});
+  rows.forEach(function(r){dl.append(h('dt',{text:r[0]}),h('dd',{text:r[1]}));});
+  if(c.ref){var dd=h('dd',{class:'ref',text:c.ref});dl.append(h('dt',{text:'Reference'}),dd);}
+  return dl;
+}
+function renderLog(){
+  var nodes=state.messages.map(function(m,i){
+    var last=i===state.messages.length-1&&!state.busy;
+    var el=h('div',{class:'msg '+m.role});
+    String(m.text||'').split('\n\n').forEach(function(p){if(p)el.append(h('p',{text:p}));});
+    if(m.card)el.append(cardEl(m.card));
+    if(last&&m.role==='bot'&&m.chips&&m.chips.length){
+      el.append(h('div',{class:'chips'},m.chips.map(function(c){
+        return h('button',{type:'button',class:'chip'+(c.primary?' primary':''),text:c.label,onclick:function(){onChip(c);}});
+      })));
+    }
+    return el;
+  });
+  if(state.busy)nodes.push(h('div',{class:'msg bot','aria-label':'Assistant is typing'},h('span',{class:'typing'},h('i'),h('i'),h('i'))));
+  $log.replaceChildren.apply($log,nodes);
+  $log.scrollTop=$log.scrollHeight;
+  $input.disabled=state.busy;$send.disabled=state.busy;
+}
+function renderDays(){
+  var n=state.draft.service?svc(state.draft.service).slots:2;
+  var btns=[];
+  for(var d=0;d<HORIZON;d++){
+    (function(ds){
+      var dt=parseISO(ds),closed=dt.getDay()===0;
+      var sub=closed?'Closed':startsFor(ds,n).length+' open';
+      btns.push(h('button',{type:'button',class:'day','aria-pressed':String(ds===state.viewDate),onclick:function(){state.viewDate=ds;render();}},
+        h('span',{text:ds===todayISO?'Today':DOW[dt.getDay()].slice(0,3)}),
+        h('b',{text:String(dt.getDate())}),
+        h('small',{text:sub})));
+    })(iso(addDays(today,d)));
+  }
+  $days.replaceChildren.apply($days,btns);
+  var sel=$days.querySelector('[aria-pressed="true"]');
+  if(sel&&sel.scrollIntoView){try{$days.scrollLeft=Math.max(0,sel.offsetLeft-$days.offsetLeft-16);}catch(e){}}
+  $note.textContent='Open slots shown for '+(state.draft.service?svc(state.draft.service).name.toLowerCase():'a 60-minute job');
+}
+function renderTimeline(){
+  var ds=state.viewDate,kids=[],dt=parseISO(ds);
+  kids.push(h('div'));
+  MECHS.forEach(function(name){kids.push(h('div',{class:'tl-h'},name,h('small',{text:'Mechanic'})));});
+  if(dt.getDay()===0){
+    kids.push(h('div',{class:'tl-closed',text:"Closed on Sundays. Pick another day."}));
+    $tl.className='tl';$tl.replaceChildren.apply($tl,kids);return;
+  }
+  var sel={},d=state.draft;
+  if(d.service&&d.date===ds&&d.time){
+    var s=svc(d.service),sl=slotOf(d.time),mm=findMech(ds,sl,s.slots);
+    if(mm>=0)for(var k=0;k<s.slots;k++)sel[mm+':'+(sl+k)]=true;
+  }
+  for(var i=0;i<ROWS;i++){
+    kids.push(h('div',{class:'tl-time',text:i%2===0?fmtTime(OPEN+i*SLOT).replace(':00',''):''}));
+    for(var m=0;m<MECHS.length;m++){
+      (function(m,i){
+        var st=cellState(ds,m,i),label=MECHS[m]+', '+fmtTime(OPEN+i*SLOT)+', ';
+        if(sel[m+':'+i]&&st==='free'){kids.push(h('div',{class:'cell sel','aria-label':label+'selected',text:(i===slotOf(d.time)?'You':'')}));return;}
+        if(st==='free'){kids.push(h('button',{type:'button',class:'cell','aria-label':label+'free, book',onclick:function(){onCell(ds,m,i);}}));return;}
+        var b=st==='yours'?userAt(ds,m,i):null;
+        kids.push(h('div',{class:'cell '+st,'aria-label':label+(st==='yours'?'your booking':st==='busy'?'booked':st==='past'?'passed':'closed'),text:b&&b.start===i?'You':''}));
+      })(m,i);
+    }
+  }
+  $tl.className='tl';$tl.replaceChildren.apply($tl,kids);
+}
+function renderMine(){
+  var list=state.bookings.slice().sort(function(a,b){return (a.date+a.time)<(b.date+b.time)?-1:1;});
+  if(!list.length){$mine.replaceChildren(h('p',{class:'empty',text:'Nothing booked yet. Your confirmed bookings appear here.'}));return;}
+  var ul=h('ul',null,list.map(function(b){
+    var armed=state.armed===b.ref;
+    return h('li',null,
+      h('div',null,
+        h('div',{class:'what',text:svc(b.service).name+' for '+b.name}),
+        h('div',{class:'when',text:fmtDayLong(b.date)+', '+fmtTime(b.time)+' with '+MECHS[b.mech]+' '}),
+        h('div',{class:'rf',text:b.ref})),
+      h('button',{type:'button',class:'linkbtn'+(armed?' arm':''),text:armed?'Tap again to cancel':'Cancel',onclick:function(){
+        if(armed){state.armed=null;cancelBooking(b.ref);}else{state.armed=b.ref;render();}
+      }}));
+  }));
+  $mine.replaceChildren(ul);
+}
+function render(){renderLog();renderDays();renderTimeline();renderMine();}
+
+/* ---------- start ---------- */
+document.getElementById('composer').addEventListener('submit',function(e){
+  e.preventDefault();var v=$input.value;$input.value='';handleText(v);
+});
+state.bookings=loadBookings();
+state.messages.push({role:'bot',text:"Hi, I'm Northline's booking assistant. Tell me what the bike needs and when suits you, in your own words. You can also tap a free slot on the schedule.",chips:starterChips()});
+render();
+window.__northline={state:state,parseLocal:parseLocal,startsFor:startsFor,findMech:findMech,handleText:handleText,step:step};
+})();
+</script>
+</body>
+</html>
